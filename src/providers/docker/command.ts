@@ -74,7 +74,7 @@ const cliInstallTimeoutMs = 600_000;
 export const connectedUser = (cli: ConnectedCli) =>
   20_000 + (createHash('sha256').update(cli.id).digest().readUInt32BE() % 40_000);
 
-const botGroup = 1003;
+export const botGroup = 1003;
 
 export interface BotAccount {
   id: string;
@@ -97,7 +97,7 @@ function botEnvironment(home: string) {
   ].flatMap((value) => ['--env', value]);
 }
 
-const workspaceCommandProgram = `import os,sys,json,base64,selectors,subprocess,signal,time,threading,re,tempfile,shutil,glob
+export const workspaceCommandProgram = `import os,sys,json,base64,selectors,subprocess,signal,time,threading,re,tempfile,shutil,glob
 import ctypes
 try: ctypes.CDLL(None,use_errno=True).prctl(36,1,0,0,0)
 except Exception: pass
@@ -387,7 +387,7 @@ function launcher(options: {
     );
 }
 
-async function stopUser(launch: () => CommandProcess, signal?: AbortSignal) {
+export async function stopUser(launch: () => CommandProcess, signal?: AbortSignal) {
   const result = await runSupervisedCommand({
     args: ['/usr/bin/python3', '-I', '-c', commandStopProgram, '/proc'],
     signal,
@@ -455,7 +455,7 @@ export async function retireWorkspaceBot(options: {
     );
 }
 
-function runSupervisedCommand(options: {
+export function runSupervisedCommand(options: {
   args: string[];
   input?: string;
   environment?: Record<string, string>;

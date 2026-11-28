@@ -107,6 +107,10 @@ import { createLocalFiles, isLocalFilesAction } from './local-files.ts';
 import { createComputerUse, isComputerAction } from './computer-use.ts';
 import { createAppGrantVault } from './vault-app-grants.ts';
 import { createDockerWorkspace } from '../providers/docker/index.ts';
+import {
+  createKubernetesComputer,
+  createKubernetesWorkspace,
+} from '../providers/kubernetes/index.ts';
 import { createEnvironmentKeyStore } from '../providers/environment/key-store.ts';
 import { createKeychainKeyStore } from '../providers/keychain/key-store.ts';
 import { createFilesystemKeyStore } from '../providers/filesystem/key-store.ts';
@@ -553,6 +557,8 @@ export function createDefaultAdapters(
   env: Record<string, string | undefined> = process.env,
   computer?: { ready(signal?: AbortSignal): Promise<void>; available(): boolean },
 ): ApplicationAdapters {
+  const runtime = z.enum(['docker', 'kubernetes']).parse(env.NOD_RUNTIME ?? 'docker');
+  const namespace = env.NOD_KUBERNETES_NAMESPACE || 'nod';
   const bootstrap = modelEnvironment(env);
   const { provider } = bootstrap;
   const model = bootstrap.model || agentModels[provider];
@@ -735,20 +741,26 @@ export function createDefaultAdapters(
       configRoot: join(dataRoot, 'pi'),
       traces,
     }),
-    computer: createContainerBrowserComputer({
-      dataRoot,
-      container: env.BROWSER_CONTAINER,
-      ready: computer?.ready,
-    }),
+    computer:
+      runtime === 'kubernetes'
+        ? createKubernetesComputer({ dataRoot, namespace })
+        : createContainerBrowserComputer({
+            dataRoot,
+            container: env.BROWSER_CONTAINER,
+            ready: computer?.ready,
+          }),
     trash: desktopMode ? desktopTrash() : undefined,
     desktop: desktopMode ? desktopControl() : undefined,
     keepAwake: desktopMode ? desktopKeepAwake() : undefined,
-    workspace: createDockerWorkspace({
-      container: env.WORKSPACE_CONTAINER || 'nod-workspace',
-      workspaceRoot: join(dataRoot, 'workspaces'),
-      ready: computer?.ready,
-      available: computer?.available,
-    }),
+    workspace:
+      runtime === 'kubernetes'
+        ? createKubernetesWorkspace({ namespace, workspaceRoot: join(dataRoot, 'workspaces') })
+        : createDockerWorkspace({
+            container: env.WORKSPACE_CONTAINER || 'nod-workspace',
+            workspaceRoot: join(dataRoot, 'workspaces'),
+            ready: computer?.ready,
+            available: computer?.available,
+          }),
     localSpeech,
     speechInputFormat: (voice) => {
       const { connections, selection } = models.view();
